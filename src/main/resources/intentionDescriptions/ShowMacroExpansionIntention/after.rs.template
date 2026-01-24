@@ -1,0 +1,37 @@
+// Expanded code shown in new editor tab:
+// person-expansion.rs
+
+#![feature(prelude_import)]
+#[prelude_import]
+use std::prelude::rust_2024::*;
+
+struct Person {
+    name: String,
+    age: u32,
+}
+
+impl std::fmt::Debug for Person {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        f.debug_struct("Person")
+            .field("name", &self.name)
+            .field("age", &self.age)
+            .finish()
+    }
+}
+
+impl std::clone::Clone for Person {
+    fn clone(&self) -> Self {
+        Person {
+            name: self.name.clone(),
+            age: self.age.clone(),
+        }
+    }
+}
+
+fn main() {
+    let person = Person {
+        name: "Alice".to_string(),
+        age: 30,
+    };
+    println!("{:?}", person);
+}

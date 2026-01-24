@@ -1,0 +1,33 @@
+<!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
+<idea-plugin>
+    <id>com.github.okayfine.crabpeek</id>
+    <name>CrabPeek</name>
+    <vendor>okayfine</vendor>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <postStartupActivity implementation="com.github.okayfine.crabpeek.startup.MyProjectActivity" />
+
+        <!-- Notification group -->
+        <notificationGroup id="CrabPeek.Notifications" displayType="BALLOON"/>
+
+        <!-- Hover listener for macro expansion preview -->
+        <editorFactoryListener implementation="com.github.okayfine.crabpeek.hover.ExpansionHoverEditorListener"/>
+
+        <!-- Macro expansion intention -->
+        <intentionAction>
+            <className>com.github.okayfine.crabpeek.actions.ShowMacroExpansionIntention</className>
+            <category>Rust</category>
+        </intentionAction>
+
+        <!-- Gutter icon for expandable elements -->
+        <codeInsight.lineMarkerProvider language="Rust"
+                                        implementationClass="com.github.okayfine.crabpeek.actions.ExpansionGutterIconProvider"/>
+
+        <!-- Settings -->
+        <projectConfigurable instance="com.github.okayfine.crabpeek.settings.CrabPeekSettingsConfigurable"
+                             displayName="CrabPeek"
+                             id="crabpeek.settings"/>
+    </extensions>
+</idea-plugin>

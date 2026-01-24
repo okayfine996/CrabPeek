@@ -1,0 +1,78 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# IntelliJ / JetBrains IDEs
+.idea/*
+*.iml
+*.ipr
+*.iws
+
+# IntelliJ Plugin sandbox
+idea-sandbox/
+sandbox/
+
+# Kotlin
+*.class
+*.kotlin_module
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+*.tmp
+*.swp
+*.swo
+*~
+# OS
+.DS_Store
+Thumbs.db
+
+# Gradle
+.gradle
+build
+out
+
+# IntelliJ IDEA
+.idea
+.intellijPlatform
+*.iml
+*.ipr
+*.iws
+
+# Kotlin
+.kotlin
+*.class
+*.jar
+*.log
+
+# Build artifacts
+bin/
+target/
+
+# Quality tools
+.qodana
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Temp files
+*.tmp
+*.swp
+*.bak
+*~
+
+docs/
+.claude/
+.cursor/
+.specify/
+specs/

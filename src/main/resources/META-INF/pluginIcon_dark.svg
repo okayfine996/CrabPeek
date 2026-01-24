@@ -1,0 +1,48 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Crab body (slightly brighter for dark UI) -->
+  <path d="M32 74c0-19 14-34 32-34s32 15 32 34-14 30-32 30-32-11-32-30Z" fill="#FF7A55"/>
+  <path d="M42 76c0-12 10-22 22-22s22 10 22 22-10 20-22 20-22-8-22-20Z" fill="#FF9876"/>
+
+  <!-- Eyes -->
+  <circle cx="52" cy="55" r="9" fill="#0B0F14"/>
+  <circle cx="76" cy="55" r="9" fill="#0B0F14"/>
+  <circle cx="49" cy="52" r="3" fill="#FFFFFF" opacity="0.95"/>
+  <circle cx="73" cy="52" r="3" fill="#FFFFFF" opacity="0.95"/>
+
+  <!-- Smile -->
+  <path d="M57 73c3 4 11 4 14 0" stroke="#0B0F14" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Legs -->
+  <path d="M38 86l-12 8M42 92l-10 12M90 86l12 8M86 92l10 12"
+        stroke="#FF7A55" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Left claw -->
+  <path d="M30 70c-10 0-18 7-18 16 0 7 5 13 12 15"
+        stroke="#FF7A55" stroke-width="10" stroke-linecap="round"/>
+  <path d="M22 98c6-2 10-6 11-11" stroke="#FF7A55" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Right claw -->
+  <path d="M98 70c10 0 18 7 18 16 0 7-5 13-12 15"
+        stroke="#FF7A55" stroke-width="10" stroke-linecap="round"/>
+  <path d="M106 98c-6-2-10-6-11-11" stroke="#FF7A55" stroke-width="10" stroke-linecap="round"/>
+
+  <!-- Magnifier (higher contrast on dark) -->
+  <circle cx="92" cy="46" r="22" fill="#0A0F16"/>
+  <circle cx="92" cy="46" r="18" fill="url(#lensGradDark)" opacity="0.95"/>
+  <circle cx="92" cy="46" r="22" stroke="#E6F6FF" stroke-width="5" opacity="0.55"/>
+
+  <!-- Braces inside lens -->
+  <path d="M88 37c-5 2-7 5-7 9s2 7 7 9" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+  <path d="M96 37c5 2 7 5 7 9s-2 7-7 9" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+
+  <!-- Handle -->
+  <path d="M104 62l14 14" stroke="#E6F6FF" stroke-width="9" stroke-linecap="round" opacity="0.55"/>
+  <path d="M104 62l14 14" stroke="#58E0FF" stroke-width="5" stroke-linecap="round"/>
+
+  <defs>
+    <linearGradient id="lensGradDark" x1="78" y1="30" x2="108" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6CF0FF"/>
+      <stop offset="1" stop-color="#2E8BFF"/>
+    </linearGradient>
+  </defs>
+</svg>
