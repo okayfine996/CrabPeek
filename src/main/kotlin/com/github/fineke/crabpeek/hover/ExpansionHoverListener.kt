@@ -67,8 +67,8 @@ class ExpansionHoverListener(private val project: Project, private val editor: E
         val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) ?: return
         val element = psiFile.findElementAt(offset) ?: return
 
-        // First resolve the target - if it can't be resolved, don't trigger hover
-        val target = targetResolver.resolve(element) ?: return
+        // Use strict mode for hover - only trigger on actual macro elements
+        val target = targetResolver.resolve(element, strictMode = true) ?: return
 
         // Check cache first
         val cached = cache.get(target.id)

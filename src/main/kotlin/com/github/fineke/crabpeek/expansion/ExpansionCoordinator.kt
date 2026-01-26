@@ -18,7 +18,8 @@ class ExpansionCoordinator(private val project: Project) {
     private val cache = ExpansionCache.getInstance(project)
 
     fun triggerExpansion(element: PsiElement, editor: Editor) {
-        val target = targetResolver.resolve(element)
+        // Use non-strict mode for manual trigger - allows fallback to file expansion
+        val target = targetResolver.resolve(element, strictMode = false)
         if (target == null) {
             ExpansionStatusNotifier.notifyError(project, "Cannot resolve expansion target")
             return

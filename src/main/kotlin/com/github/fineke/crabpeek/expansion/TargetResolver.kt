@@ -12,35 +12,53 @@ class TargetResolver(private val project: Project) {
 
     private val LOG = Logger.getInstance(TargetResolver::class.java)
 
-    fun resolve(element: PsiElement): ExpansionTarget? {
+    /**
+     * Resolve expansion target from PSI element
+     * @param element The PSI element at cursor/hover position
+     * @param strictMode If true, only resolve macro elements (for hover). If false, fallback to file expansion (for manual trigger)
+     */
+    fun resolve(element: PsiElement, strictMode: Boolean = true): ExpansionTarget? {
         val containingFile = element.containingFile ?: return null
         val filePath = containingFile.virtualFile?.path ?: return null
 
-        // Traverse up to 3 levels to find macro element
-        // (current element might be a leaf node like identifier inside a macro call)
+        // Traverse up to find macro element
         var currentElement: PsiElement? = element
         var kind: ExpansionTarget.TargetKind? = null
         var targetElement: PsiElement? = null
 
-        LOG.info("🔍 Starting resolve at element: ${element.javaClass.simpleName}, text: '${element.text.take(50)}'")
+        LOG.info("🔍 Starting resolve (strictMode=$strictMode) at element: ${element.javaClass.simpleName}, text: '${element.text.take(50)}'")
 
-        for (i in 0 until 3) {
+        // In strict mode (hover), only check 3 levels
+        // In non-strict mode (manual), check more levels
+        val maxLevels = if (strictMode) 3 else 10
+        
+        for (i in 0 until maxLevels) {
             if (currentElement == null) break
 
             LOG.debug("  Level $i: Checking ${currentElement.javaClass.simpleName}")
-            kind = determineKind(currentElement)
+            // In non-strict mode, allow matching non-macro elements
+            kind = determineKind(currentElement, allowNonMacro = !strictMode)
             if (kind != null) {
                 targetElement = currentElement
-                LOG.info("✅ Found macro at level $i: ${currentElement.javaClass.simpleName}")
+                LOG.info("✅ Found ${kind.name} at level $i: ${currentElement.javaClass.simpleName}")
                 break
             }
 
             currentElement = currentElement.parent
         }
 
+        // If no specific macro found
         if (kind == null || targetElement == null) {
-            LOG.debug("❌ No macro found in element hierarchy")
-            return null
+            if (strictMode) {
+                // Strict mode (hover): return null
+                LOG.debug("❌ No macro found in element hierarchy (strict mode)")
+                return null
+            } else {
+                // Non-strict mode (manual trigger): fallback to expanding entire file
+                LOG.info("⚠️ No specific macro found, falling back to file expansion")
+                kind = ExpansionTarget.TargetKind.MOD
+                targetElement = containingFile
+            }
         }
 
         val range = targetElement.textRange ?: return null
@@ -71,20 +89,16 @@ class TargetResolver(private val project: Project) {
         )
     }
 
-    private fun determineKind(element: PsiElement): ExpansionTarget.TargetKind? {
-        // Only trigger hover for macro-related elements:
-        // 1. derive attributes (#[derive(...)])
-        // 2. macro invocations (println!(...), vec![...], etc.)
-        // 
-        // Strategy: ONLY rely on PSI element class names (most reliable)
-        // Avoid text-based detection to prevent false positives
+    private fun determineKind(element: PsiElement, allowNonMacro: Boolean = false): ExpansionTarget.TargetKind? {
+        // In strict mode (hover): only match macros
+        // In non-strict mode (manual): also match struct, enum, fn, etc.
         val elementClass = element.javaClass.simpleName
         val fullClassName = element.javaClass.name
         val fullText = element.text ?: ""
         
         LOG.debug("    Checking: class=$elementClass, fullClass=$fullClassName, textLen=${fullText.length}")
 
-        // Check 1: Macro-related class names
+        // Check 1: Macro-related class names (always check)
         // RustRover uses class names like: RsMacroCall, RsMacroExpr, etc.
         if (elementClass.contains("Macro", ignoreCase = true) || 
             fullClassName.contains("Macro", ignoreCase = true)) {
@@ -92,7 +106,7 @@ class TargetResolver(private val project: Project) {
             return ExpansionTarget.TargetKind.MACRO
         }
 
-        // Check 2: Derive attributes - check class name + must contain "derive" in text
+        // Check 2: Derive attributes (always check)
         // MUST match both conditions to avoid false positives
         if (elementClass.contains("Attr", ignoreCase = true) || 
             elementClass.contains("MetaItem", ignoreCase = true) ||
@@ -107,6 +121,34 @@ class TargetResolver(private val project: Project) {
                 } else {
                     LOG.debug("    Attribute found but not derive: $elementClass")
                 }
+            }
+        }
+
+        // Check 3: Non-macro elements (only in non-strict mode)
+        if (allowNonMacro) {
+            val text = fullText.take(200)
+            
+            return when {
+                elementClass.contains("Struct") || text.matches(Regex(".*\\bstruct\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.STRUCT
+
+                elementClass.contains("Enum") || text.matches(Regex(".*\\benum\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.ENUM
+
+                elementClass.contains("Function") || elementClass.contains("Fn") ||
+                    text.matches(Regex(".*\\bfn\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.FN
+
+                elementClass.contains("Trait") || text.matches(Regex(".*\\btrait\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.TRAIT
+
+                elementClass.contains("Impl") || text.matches(Regex(".*\\bimpl\\s+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.IMPL
+
+                elementClass.contains("Mod") || text.matches(Regex(".*\\bmod\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
+                    ExpansionTarget.TargetKind.MOD
+
+                else -> null
             }
         }
 
