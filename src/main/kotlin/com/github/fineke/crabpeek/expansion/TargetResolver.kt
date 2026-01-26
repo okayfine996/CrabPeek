@@ -75,43 +75,38 @@ class TargetResolver(private val project: Project) {
         // Only trigger hover for macro-related elements:
         // 1. derive attributes (#[derive(...)])
         // 2. macro invocations (println!(...), vec![...], etc.)
+        // 
+        // Strategy: ONLY rely on PSI element class names (most reliable)
+        // Avoid text-based detection to prevent false positives
         val elementClass = element.javaClass.simpleName
         val fullClassName = element.javaClass.name
         val fullText = element.text ?: ""
         
-        LOG.debug("    Checking: class=$elementClass, fullClass=$fullClassName, textLen=${fullText.length}, preview='${fullText.take(30)}'")
+        LOG.debug("    Checking: class=$elementClass, fullClass=$fullClassName, textLen=${fullText.length}")
 
-        // Strategy 1: Check by element class name (most reliable)
-        // RustRover's PSI element class names for macros
+        // Check 1: Macro-related class names
+        // RustRover uses class names like: RsMacroCall, RsMacroExpr, etc.
         if (elementClass.contains("Macro", ignoreCase = true) || 
             fullClassName.contains("Macro", ignoreCase = true)) {
-            LOG.info("    ✅ Found macro by class name: $elementClass")
+            LOG.info("    ✅ Found macro by class name: $elementClass (fullClass=$fullClassName)")
             return ExpansionTarget.TargetKind.MACRO
         }
 
-        // Strategy 2: Check for derive attribute by class name + text pattern
+        // Check 2: Derive attributes - check class name + must contain "derive" in text
+        // MUST match both conditions to avoid false positives
         if (elementClass.contains("Attr", ignoreCase = true) || 
             elementClass.contains("MetaItem", ignoreCase = true) ||
             elementClass.contains("OuterAttr", ignoreCase = true)) {
-            // Check derive pattern in first 500 chars (attributes can be long with many derives)
-            val textToCheck = fullText.take(500)
-            val derivePattern = Regex("""#\[\s*derive\s*\(""")
-            if (derivePattern.find(textToCheck) != null) {
-                LOG.info("    ✅ Found derive attribute: $elementClass")
-                return ExpansionTarget.TargetKind.MACRO
-            }
-        }
-
-        // Strategy 3: Check text for macro pattern
-        // Check up to 1000 chars (some macros can be quite long)
-        // But skip very large elements (> 2000 chars) to avoid matching distant parent containers
-        if (fullText.length in 1..2000) {
-            val textToCheck = fullText.take(1000)
-            val macroPattern = Regex("""\b\w+!\s*[\[({]""")
-            val macroMatch = macroPattern.find(textToCheck)
-            if (macroMatch != null) {
-                LOG.info("    ✅ Found macro invocation by pattern: $elementClass, pattern: ${macroMatch.value}")
-                return ExpansionTarget.TargetKind.MACRO
+            // Only check small attributes to avoid matching large structs
+            if (fullText.length <= 300) {
+                // Check if it's specifically a derive attribute
+                val derivePattern = Regex("""#\[\s*derive\s*\(""")
+                if (derivePattern.find(fullText) != null) {
+                    LOG.info("    ✅ Found derive attribute: $elementClass")
+                    return ExpansionTarget.TargetKind.MACRO
+                } else {
+                    LOG.debug("    Attribute found but not derive: $elementClass")
+                }
             }
         }
 
