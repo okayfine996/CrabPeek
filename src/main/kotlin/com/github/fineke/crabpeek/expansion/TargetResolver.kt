@@ -34,15 +34,11 @@ class TargetResolver(private val project: Project) {
             currentElement = currentElement.parent
         }
 
-        // If specific element not found, expand entire file
+        // If specific element not found, return null (don't expand entire file)
+        // This prevents hover from triggering on every element
         if (kind == null || targetElement == null) {
-            LOG.info("Could not determine specific element, expanding entire file: $filePath")
-
-            // Use MOD kind to represent expanding entire file (file is treated as a module)
-            kind = ExpansionTarget.TargetKind.MOD
-
-            // Use entire file as target element
-            targetElement = containingFile
+            LOG.debug("Could not determine specific expandable element at: $filePath")
+            return null
         }
 
         val range = targetElement.textRange ?: return null
@@ -74,8 +70,9 @@ class TargetResolver(private val project: Project) {
     }
 
     private fun determineKind(element: PsiElement): ExpansionTarget.TargetKind? {
-        // Try to determine by PSI element type (requires Rust PSI API)
-        // Currently using heuristic method with class name and text content
+        // Only trigger hover for macro-related elements:
+        // 1. derive attributes (#[derive(...)])
+        // 2. macro invocations (println!(...), vec![...], etc.)
         val elementClass = element.javaClass.simpleName
         val text = element.text.take(200) // Only take first 200 characters to avoid large text
 
@@ -86,28 +83,9 @@ class TargetResolver(private val project: Project) {
             // Check derive attribute
             elementClass.contains("Attr") && text.contains("derive") -> ExpansionTarget.TargetKind.MACRO
 
-            // Check keywords
-            elementClass.contains("Struct") || text.matches(Regex(".*\\bstruct\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.STRUCT
-
-            elementClass.contains("Enum") || text.matches(Regex(".*\\benum\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.ENUM
-
-            elementClass.contains("Function") || elementClass.contains("Fn") ||
-                text.matches(Regex(".*\\bfn\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.FN
-
-            elementClass.contains("Trait") || text.matches(Regex(".*\\btrait\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.TRAIT
-
-            elementClass.contains("Impl") || text.matches(Regex(".*\\bimpl\\s+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.IMPL
-
-            elementClass.contains("Mod") || text.matches(Regex(".*\\bmod\\s+\\w+.*", RegexOption.DOT_MATCHES_ALL)) ->
-                ExpansionTarget.TargetKind.MOD
-
-            // Macro invocation usually contains !
-            text.contains("!") && !text.contains("!=") ->
+            // Macro invocation: check for pattern like "identifier!(...)" or "identifier![...]" or "identifier!{...}"
+            // More strict pattern to avoid false positives
+            text.matches(Regex(".*\\w+!\\s*[\\[({].*", RegexOption.DOT_MATCHES_ALL)) ->
                 ExpansionTarget.TargetKind.MACRO
 
             else -> null

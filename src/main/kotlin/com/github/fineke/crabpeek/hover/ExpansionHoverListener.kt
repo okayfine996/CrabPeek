@@ -67,11 +67,7 @@ class ExpansionHoverListener(private val project: Project, private val editor: E
         val psiFile = PsiDocumentManager.getInstance(project).getPsiFile(editor.document) ?: return
         val element = psiFile.findElementAt(offset) ?: return
 
-        // Fast check: Only trigger hover if element has macro markers
-        if (!hasMacroMarkers(element)) {
-            return
-        }
-
+        // First resolve the target - if it can't be resolved, don't trigger hover
         val target = targetResolver.resolve(element) ?: return
 
         // Check cache first
@@ -209,42 +205,5 @@ class ExpansionHoverListener(private val project: Project, private val editor: E
 
         currentPopup = popup
         popup.show(RelativePoint(event.mouseEvent))
-    }
-
-    /**
-     * Fast check: Does the element or its parents have macro markers?
-     * Only hover if element contains:
-     * - #[derive(...)] attribute
-     * - Macro invocation with !
-     */
-    private fun hasMacroMarkers(element: PsiElement): Boolean {
-        var current: PsiElement? = element
-
-        // Check up to 5 parent levels (lightweight check)
-        for (i in 0 until 5) {
-            if (current == null) break
-
-            val elementClass = current.javaClass.simpleName
-            val text = current.text.take(100) // Check first 100 chars only
-
-            // Check for derive attribute
-            if (elementClass.contains("Attr") && text.contains("derive")) {
-                return true
-            }
-
-            // Check for macro invocation (contains ! but not !=)
-            if (text.contains("!") && !text.contains("!=")) {
-                return true
-            }
-
-            // Check for #[attribute] pattern
-            if (text.trimStart().startsWith("#[")) {
-                return true
-            }
-
-            current = current.parent
-        }
-
-        return false
     }
 }
