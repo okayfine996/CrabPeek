@@ -159,8 +159,21 @@ object TempDirChecker {
             null
         } else {
             // System temp dir not available, use project directory as fallback
-            LOG.warn("System temp dir not available, setting TMPDIR to project root: $projectPath")
-            projectPath
+            // Create target/cargo-expand directory if it doesn't exist
+            val fallbackDir = File(projectPath, "target/cargo-expand")
+            try {
+                if (!fallbackDir.exists()) {
+                    fallbackDir.mkdirs()
+                    LOG.info("Created fallback temp directory: ${fallbackDir.absolutePath}")
+                }
+                LOG.warn("System temp dir not available, setting TMPDIR to: ${fallbackDir.absolutePath}")
+                fallbackDir.absolutePath
+            } catch (e: Exception) {
+                LOG.error("Failed to create fallback temp directory: ${e.message}")
+                // Fallback to project root if directory creation fails
+                LOG.warn("Using project root as last resort: $projectPath")
+                projectPath
+            }
         }
     }
 
