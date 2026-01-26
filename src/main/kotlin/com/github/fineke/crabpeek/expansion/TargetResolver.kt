@@ -106,25 +106,43 @@ class TargetResolver(private val project: Project) {
             return ExpansionTarget.TargetKind.MACRO
         }
 
-        // Check 2: Derive attributes (always check)
-        // MUST match both conditions to avoid false positives
+        // Check 2: Attribute macros (always check)
+        // Includes: derive, test, tokio::main, cfg, async_trait, etc.
         if (elementClass.contains("Attr", ignoreCase = true) || 
             elementClass.contains("MetaItem", ignoreCase = true) ||
             elementClass.contains("OuterAttr", ignoreCase = true)) {
-            // Only check small attributes to avoid matching large structs
-            if (fullText.length <= 300) {
-                // Check if it's specifically a derive attribute
-                val derivePattern = Regex("""#\[\s*derive\s*\(""")
-                if (derivePattern.find(fullText) != null) {
-                    LOG.info("    ✅ Found derive attribute: $elementClass")
+            // Only check small attributes to avoid matching large code blocks
+            // Most attributes are under 200 chars
+            if (fullText.length <= 200) {
+                val trimmedText = fullText.trim()
+                // Check if it's an attribute (starts with #[)
+                // Pattern: #[identifier] or #[identifier(...)] or #[path::to::identifier]
+                if (trimmedText.startsWith("#[")) {
+                    LOG.info("    ✅ Found attribute macro: $elementClass, text='${fullText.take(50)}'")
                     return ExpansionTarget.TargetKind.MACRO
                 } else {
-                    LOG.debug("    Attribute found but not derive: $elementClass")
+                    LOG.debug("    Attribute element but doesn't start with #[: $elementClass")
                 }
+            } else {
+                LOG.debug("    Attribute element too large (${fullText.length} chars): $elementClass")
             }
         }
 
-        // Check 3: Non-macro elements (only in non-strict mode)
+        // Check 3: Function-like macros by text pattern (always check, for small elements)
+        // Pattern: println!(...), vec![...], assert!{...}, etc.
+        // Only check very small elements to avoid matching parent containers
+        if (fullText.length in 1..150) {
+            val trimmedText = fullText.trim()
+            // Match: identifier!(, identifier![, identifier!{
+            // Must be at the start to ensure it's the macro itself, not a parent containing it
+            val functionMacroPattern = Regex("""^[\w:]+!\s*[\[({]""")
+            if (functionMacroPattern.find(trimmedText) != null) {
+                LOG.info("    ✅ Found function-like macro by pattern: $elementClass, text='${trimmedText.take(50)}'")
+                return ExpansionTarget.TargetKind.MACRO
+            }
+        }
+
+        // Check 4: Non-macro elements (only in non-strict mode)
         if (allowNonMacro) {
             val text = fullText.take(200)
             
