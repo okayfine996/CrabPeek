@@ -16,15 +16,32 @@ class TargetResolver(private val project: Project) {
         val containingFile = element.containingFile ?: return null
         val filePath = containingFile.virtualFile?.path ?: return null
 
-        // Only check the current element itself, not parent elements
-        // This ensures hover only triggers when directly on a macro element
-        val kind = determineKind(element)
-        if (kind == null) {
-            LOG.debug("Current element is not a macro: ${element.javaClass.simpleName}")
-            return null
+        // Traverse up to 3 levels to find macro element
+        // (current element might be a leaf node like identifier inside a macro call)
+        var currentElement: PsiElement? = element
+        var kind: ExpansionTarget.TargetKind? = null
+        var targetElement: PsiElement? = null
+
+        LOG.info("🔍 Starting resolve at element: ${element.javaClass.simpleName}, text: '${element.text.take(50)}'")
+
+        for (i in 0 until 3) {
+            if (currentElement == null) break
+
+            LOG.debug("  Level $i: Checking ${currentElement.javaClass.simpleName}")
+            kind = determineKind(currentElement)
+            if (kind != null) {
+                targetElement = currentElement
+                LOG.info("✅ Found macro at level $i: ${currentElement.javaClass.simpleName}")
+                break
+            }
+
+            currentElement = currentElement.parent
         }
 
-        val targetElement = element
+        if (kind == null || targetElement == null) {
+            LOG.debug("❌ No macro found in element hierarchy")
+            return null
+        }
 
         val range = targetElement.textRange ?: return null
         val context = inferContext(filePath)
@@ -59,43 +76,46 @@ class TargetResolver(private val project: Project) {
         // 1. derive attributes (#[derive(...)])
         // 2. macro invocations (println!(...), vec![...], etc.)
         val elementClass = element.javaClass.simpleName
+        val fullClassName = element.javaClass.name
         val fullText = element.text ?: ""
         
-        LOG.debug("Checking element: class=$elementClass, textLen=${fullText.length}")
+        LOG.debug("    Checking: class=$elementClass, fullClass=$fullClassName, textLen=${fullText.length}, preview='${fullText.take(30)}'")
 
         // Strategy 1: Check by element class name (most reliable)
         // RustRover's PSI element class names for macros
-        if (elementClass.contains("MacroCall", ignoreCase = true)) {
-            LOG.info("✅ Found macro by class name: $elementClass")
+        if (elementClass.contains("Macro", ignoreCase = true) || 
+            fullClassName.contains("Macro", ignoreCase = true)) {
+            LOG.info("    ✅ Found macro by class name: $elementClass")
             return ExpansionTarget.TargetKind.MACRO
         }
 
         // Strategy 2: Check for derive attribute by class name + text pattern
         if (elementClass.contains("Attr", ignoreCase = true) || 
-            elementClass.contains("MetaItem", ignoreCase = true)) {
-            // Only check small attributes (derive attributes are usually short)
-            if (fullText.length <= 200) {
-                val derivePattern = Regex("""#\[\s*derive\s*\(""")
-                if (derivePattern.find(fullText) != null) {
-                    LOG.info("✅ Found derive attribute: $elementClass")
-                    return ExpansionTarget.TargetKind.MACRO
-                }
-            }
-        }
-
-        // Strategy 3: For very small elements, check text for macro pattern
-        // This catches cases where PSI class name is generic
-        if (fullText.length <= 80) {
-            val text = fullText.take(80)
-            val macroPattern = Regex("""\b\w+!\s*[\[({]""")
-            val macroMatch = macroPattern.find(text)
-            if (macroMatch != null) {
-                LOG.info("✅ Found macro invocation in small element: $elementClass, pattern: ${macroMatch.value}")
+            elementClass.contains("MetaItem", ignoreCase = true) ||
+            elementClass.contains("OuterAttr", ignoreCase = true)) {
+            // Check derive pattern in first 500 chars (attributes can be long with many derives)
+            val textToCheck = fullText.take(500)
+            val derivePattern = Regex("""#\[\s*derive\s*\(""")
+            if (derivePattern.find(textToCheck) != null) {
+                LOG.info("    ✅ Found derive attribute: $elementClass")
                 return ExpansionTarget.TargetKind.MACRO
             }
         }
 
-        LOG.debug("❌ No macro found in element: $elementClass")
+        // Strategy 3: Check text for macro pattern
+        // Check up to 1000 chars (some macros can be quite long)
+        // But skip very large elements (> 2000 chars) to avoid matching distant parent containers
+        if (fullText.length in 1..2000) {
+            val textToCheck = fullText.take(1000)
+            val macroPattern = Regex("""\b\w+!\s*[\[({]""")
+            val macroMatch = macroPattern.find(textToCheck)
+            if (macroMatch != null) {
+                LOG.info("    ✅ Found macro invocation by pattern: $elementClass, pattern: ${macroMatch.value}")
+                return ExpansionTarget.TargetKind.MACRO
+            }
+        }
+
+        LOG.debug("    ❌ No macro in: $elementClass")
         return null
     }
 
